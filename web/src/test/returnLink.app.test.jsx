@@ -31,7 +31,7 @@ import App from "../App.jsx";
 
 afterEach(cleanup);
 
-afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); });
+afterEach(() => { cleanup(); window.history.replaceState(null, "", "/"); sessionStorage.clear(); });
 
 const NOTE = { name: "Opened from Customer Agent LAB" };
 
@@ -45,24 +45,24 @@ describe("return link", () => {
     for (const [h, f] of pins) expect(createHash("sha256").update(fs.readFileSync(path.join(dir, f))).digest("hex"), f).toBe(h);
   });
 
-  it("?from=customer-agent: shell bar first, banner first in main, strip right below, header Back in the shell bar TopMenu", async () => {
+  it("?from=customer-agent: shell bar first, the strip first in main (no banner above it), header Back in the shell bar TopMenu", async () => {
     window.history.replaceState(null, "", "/?from=customer-agent&uc=UC-LEARN14&vertical=banking");
     render(<App />);
     const note = await screen.findByRole("note", NOTE);
     expect(note.textContent).toContain("UC-LEARN14");
-    expect(document.querySelector("main#main").firstElementChild).toBe(screen.getByTestId("banner"));
+    expect(document.querySelector("main#main").firstElementChild).toBe(note);
+    expect(screen.queryByTestId("banner")).toBeNull();
     expect(document.querySelector("header.shell-bar").nextElementSibling).toBe(document.querySelector("main#main"));
-    expect(screen.getByTestId("banner").nextElementSibling).toBe(note);
     expect(document.querySelector("header.shell-bar .top-menu button.return-link--header")).not.toBeNull();
     expect(screen.getAllByRole("button", { name: /Back to Customer Agent LAB/ })).toHaveLength(2);
   });
 
-  it("?from=ai-demo-standalone: banner first, strip right below, header Back in the tools", async () => {
+  it("?from=ai-demo-standalone: the strip first in main, header Back in the tools", async () => {
     window.history.replaceState(null, "", "/?from=ai-demo-standalone&uc=UC-LEARN14");
     render(<App />);
     const note = await screen.findByRole("note", { name: "Opened from AI Demo Standalone" });
     expect(note.textContent).toContain("UC-LEARN14");
-    expect(screen.getByTestId("banner").nextElementSibling).toBe(note);
+    expect(document.querySelector("main#main").firstElementChild).toBe(note);
     expect(screen.getAllByRole("button", { name: /Back to AI Demo Standalone/ })).toHaveLength(2);
   });
 
@@ -70,7 +70,7 @@ describe("return link", () => {
     for (const q of ["/", "/?from=elsewhere&uc=UC-LEARN14", "/?from=customer-agent&uc=%3Cb%3E", "/?from=customer-agent&uc=UC-LEARN14&vertical=a%20b"]) {
       window.history.replaceState(null, "", q);
       render(<App />);
-      await screen.findByTestId("banner");
+      await screen.findByTestId("mode-badge");
       expect(screen.queryByRole("button", { name: /Back to/ })).toBeNull();
       expect(screen.queryByRole("note", NOTE)).toBeNull();
       cleanup();

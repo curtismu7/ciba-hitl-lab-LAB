@@ -9,9 +9,15 @@ import TalkTrackDialog from "./talk-track/TalkTrackDialog.jsx";
 import FlowTab from "./tabs/FlowTab.jsx";
 import RunTab from "./tabs/RunTab.jsx";
 import RunObs, { headOf } from "./components/RunObs.jsx";
+import ModeModal from "./mode-modal/ModeModal.jsx";
 
 export const TABS = [["flow", "Flow"], ["run", "Live run"]];
-export const FALLBACK_BANNER = "MOCK mode. SIMULATED: in-process mock IAM, mock Authorize policy, mock CIBA, mock gateway and mock MCP/RS. No tenant, no outbound network.";
+// The Real-or-mock modal (shared mode-modal) replaces the simulation banner. Real is limited: only the agent identity, the RFC 8693 exchange and the CIBA
+// backchannel are real, so the REAL line says what stays simulated. Until /api/info answers (or if the load fails) it reads MOCK, as the old fallback banner did.
+export const MODE_LINES = {
+  mock: "Everything here is simulated: in-process mock IAM, Authorize policy, CIBA, gateway and MCP/RS. No tenant and no outbound network; tokens are mock and labelled.",
+  real: "The agent identity, the RFC 8693 exchange and the CIBA backchannel run against your PingOne tenant. The policy decision, the gateway rewrite and the MCP tool execution stay simulated app-side.",
+};
 const read = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not remembered */ } };
 const tabFromHash = () => { const id = window.location.hash.replace(/^#\/?/, "").split("?")[0]; return TABS.some(([t]) => t === id) ? id : "flow"; };
@@ -76,16 +82,16 @@ export default function App() {
     } catch (e) { setAnnounce(e.message); }
   }, []);
 
-  const banner = info?.banner ?? FALLBACK_BANNER;
+  const modal = <ModeModal mode={info?.source === "real" ? "real" : "mock"} lines={MODE_LINES} storageKey="chl-mode" />;
 
   if (loadError || !catalog) {
     return (
       <>
         <a className="skip" href="#main">Skip to content</a>
         <main className="page" id="main" tabIndex={-1}>
-          <p className="banner" role="note">{FALLBACK_BANNER}</p>
           {loadError ? <p className="alert" role="alert">Could not reach the lab server: {loadError}</p> : <p className="muted" role="status">Loading the lab...</p>}
         </main>
+        {modal}
       </>
     );
   }
@@ -120,7 +126,6 @@ export default function App() {
         </TopMenu>
       </header>
       <main className="page" id="main" tabIndex={-1}>
-        <p className="banner" role="note" data-testid="banner">{banner}</p>
         <ReturnLink app="ciba-hitl-lab" />
         {tab === "flow"
           ? <FlowTab catalog={catalog} />
@@ -130,6 +135,7 @@ export default function App() {
       <footer><p className="muted small">One login, one token exchange, one approval. The OBO token keeps the full scope set; per-tool narrowing happens in the Authorize policy, and a write only runs after a human - verified by Authorize, never by the agent.</p></footer>
       <div aria-live="polite" className="sr-only">{announce}</div>
       <TalkTrackDialog isOpen={talkOpen} onClose={() => setTalkOpen(false)} talk={talk} />
+      {modal}
     </>
   );
 }

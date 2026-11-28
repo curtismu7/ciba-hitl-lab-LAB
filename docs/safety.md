@@ -11,7 +11,7 @@
 
 **The whole flow in Mock mode.** The mock IAM mints HS256 fixture tokens; the mock Authorize policy is a fixed rule (write requires human-in-the-loop) pinned by tests; the mock CIBA is an in-process approval record with a single-use identifier; the gateway rewrite, the MCP server and the resource server are in-process. Nothing here is a product, and no claim is made about any product's behaviour, latency or cost.
 
-**Real mode:** the agent identity (client credentials) and the RFC 8693 token exchange run against the configured PingOne tenant. The policy decision, the CIBA identifier flow and the MCP tool execution stay simulated app-side in Real mode too, and the banner names them.
+**Real mode:** the agent identity (client credentials) and the RFC 8693 token exchange run against the configured PingOne tenant. The policy decision, the CIBA identifier flow and the MCP tool execution stay simulated app-side in Real mode too, and the REAL modal names them.
 
 ## UNVERIFIED
 
