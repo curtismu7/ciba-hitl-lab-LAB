@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import fs from "node:fs";
 import path from "node:path";
-import App, { MODE_LINES } from "../App.jsx";
+import App from "../App.jsx";
 import { runWrite, approveCiba, expireCiba, requestModeSwitch, getInfo } from "../lib/api.js";
 import { setJsonView } from "../components/JsonPane.jsx";
 
@@ -77,19 +77,30 @@ test("a Real lab opens on the REAL modal, which says what stays simulated (Real 
   const modal = await screen.findByTestId("mode-modal");
   await waitFor(() => expect(modal).toHaveAttribute("data-mode", "real"));
   expect(modal).toHaveTextContent("REAL");
-  expect(modal).toHaveTextContent(/agent identity, the RFC 8693 exchange and the CIBA backchannel run against your PingOne tenant/);
-  expect(modal).toHaveTextContent(/policy decision, the gateway rewrite and the MCP tool execution stay simulated app-side/);
+  expect(modal).toHaveTextContent(/Two calls are real, against your PingOne tenant: the agent's client-credentials token and the RFC 8693 token exchange/);
+  expect(modal).toHaveTextContent(/policy decision, the CIBA approval and its identifier, the gateway rewrite, the MCP tool and the response inspection stay simulated app-side/);
+  expect(modal).not.toHaveTextContent(/CIBA backchannel/); // only the two token legs are live (realRun); the CIBA flow is simulated even in Real
 });
 
-test("while the lab loads, or if it cannot be reached, the page reads MOCK (as the old fallback banner did) and says it cannot be reached", async () => {
+test("a Real lab never flashes MOCK: nothing shows while /api/info is in flight, then REAL", async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  getInfo.mockImplementationOnce(async () => { await gate; return { source: "real", realAvailable: true, banner: "B" }; });
+  render(<App />);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(screen.queryByTestId("mode-modal")).toBeNull();
+  release();
+  await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
+});
+
+test("if the lab cannot be reached the page says so and shows no modal (it does not know the mode)", async () => {
   const { getCatalog } = await import("../lib/api.js");
   getCatalog.mockRejectedValueOnce(new Error("connection refused"));
   render(<App />);
   await screen.findByRole("alert");
   expect(screen.getByRole("alert")).toHaveTextContent(/Could not reach the lab server: connection refused/);
-  const modal = screen.getByTestId("mode-modal");
-  expect(modal).toHaveAttribute("data-mode", "mock");
-  expect(modal).toHaveTextContent(MODE_LINES.mock);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(screen.queryByTestId("mode-modal")).toBeNull();
   expect(screen.queryByTestId("banner")).toBeNull();
 });
 

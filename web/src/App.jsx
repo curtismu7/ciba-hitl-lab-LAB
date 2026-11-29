@@ -12,11 +12,12 @@ import RunObs, { headOf } from "./components/RunObs.jsx";
 import ModeModal from "./mode-modal/ModeModal.jsx";
 
 export const TABS = [["flow", "Flow"], ["run", "Live run"]];
-// The Real-or-mock modal (shared mode-modal) replaces the simulation banner. Real is limited: only the agent identity, the RFC 8693 exchange and the CIBA
-// backchannel are real, so the REAL line says what stays simulated. Until /api/info answers (or if the load fails) it reads MOCK, as the old fallback banner did.
+// The Real-or-mock modal (shared mode-modal) replaces the simulation banner. Until /api/info has answered (and if the load fails) it shows nothing (mode null),
+// so a Real lab never flashes MOCK. Real is narrow (server/src/realPingOne.js realRun): only the agent's client-credentials token and the RFC 8693 exchange are
+// live calls; the REAL line names every leg that stays simulated (the same list as the run's `simulatedLegs`).
 export const MODE_LINES = {
   mock: "Everything here is simulated: in-process mock IAM, Authorize policy, CIBA, gateway and MCP/RS. No tenant and no outbound network; tokens are mock and labelled.",
-  real: "The agent identity, the RFC 8693 exchange and the CIBA backchannel run against your PingOne tenant. The policy decision, the gateway rewrite and the MCP tool execution stay simulated app-side.",
+  real: "Two calls are real, against your PingOne tenant: the agent's client-credentials token and the RFC 8693 token exchange. The policy decision, the CIBA approval and its identifier, the gateway rewrite, the MCP tool and the response inspection stay simulated app-side.",
 };
 const read = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch { /* not remembered */ } };
@@ -82,7 +83,7 @@ export default function App() {
     } catch (e) { setAnnounce(e.message); }
   }, []);
 
-  const modal = <ModeModal mode={info?.source === "real" ? "real" : "mock"} lines={MODE_LINES} storageKey="chl-mode" />;
+  const modal = <ModeModal mode={info ? (info.source === "real" ? "real" : "mock") : null} lines={MODE_LINES} storageKey="chl-mode" />;
 
   if (loadError || !catalog) {
     return (
