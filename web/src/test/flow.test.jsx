@@ -1,10 +1,10 @@
-import { test, expect, vi, beforeEach } from "vitest";
+import { test, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 import fs from "node:fs";
 import path from "node:path";
-import App, { FALLBACK_BANNER } from "../App.jsx";
+import App from "../App.jsx";
 import { runWrite, approveCiba, expireCiba, requestModeSwitch, getInfo } from "../lib/api.js";
 import { setJsonView } from "../components/JsonPane.jsx";
 
@@ -39,14 +39,80 @@ vi.mock("../lib/api.js", () => ({
 
 // The Form | JSON choice is shared module state: every test names the view it reads.
 beforeEach(() => setJsonView("raw"));
+// Once a test dismisses the mode modal its seen flag lives in sessionStorage: clear it so the next test starts with the modal open.
+afterEach(() => sessionStorage.clear());
 
 test("flow tab: 24 numbered steps, simulate walks to step 1, the owner-approved names show", async () => {
   const user = userEvent.setup();
   render(<App />);
-  await screen.findByTestId("banner");
+  await screen.findByTestId("mode-badge");
   expect(screen.getByTestId("steplist").textContent).toContain("Step 24");
   await user.click(screen.getByRole("button", { name: "Simulate" }));
   await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/step 1 of 24/), { timeout: 4000 });
+});
+
+test("the page opens on the MOCK modal with what is simulated, and there is no banner on either tab", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByTestId("mode-badge");
+  const modal = screen.getByTestId("mode-modal");
+  expect(modal).toHaveAttribute("data-mode", "mock");
+  expect(modal).toHaveTextContent("MOCK");
+  expect(modal).toHaveTextContent(/Everything here is simulated: in-process mock IAM, Authorize policy, CIBA, gateway and MCP\/RS/);
+  expect(modal).toHaveTextContent(/No tenant and no outbound network; tokens are mock and labelled/);
+  expect(screen.queryByTestId("banner")).toBeNull();
+  expect(document.querySelector(".banner")).toBeNull();
+  await user.click(screen.getByTestId("mode-modal-ok"));
+  expect(screen.queryByTestId("mode-modal")).toBeNull();
+  await user.click(screen.getByRole("link", { name: "Live run" }));
+  expect(screen.queryByTestId("banner")).toBeNull();
+  expect(document.querySelector(".banner")).toBeNull();
+  expect(screen.queryByTestId("mode-modal")).toBeNull();
+});
+
+test("a Real lab opens on the REAL modal, which says what stays simulated (Real is limited)", async () => {
+  getInfo.mockResolvedValueOnce({ source: "real", realAvailable: true, banner: "B" });
+  render(<App />);
+  await screen.findByTestId("mode-badge");
+  const modal = await screen.findByTestId("mode-modal");
+  await waitFor(() => expect(modal).toHaveAttribute("data-mode", "real"));
+  expect(modal).toHaveTextContent("REAL");
+  expect(modal).toHaveTextContent(/Two calls are real, against your PingOne tenant: the agent's client-credentials token and the RFC 8693 token exchange/);
+  expect(modal).toHaveTextContent(/policy decision, the CIBA approval and its identifier, the gateway rewrite, the MCP tool and the response inspection stay simulated app-side/);
+  expect(modal).not.toHaveTextContent(/CIBA backchannel/); // only the two token legs are live (realRun); the CIBA flow is simulated even in Real
+});
+
+test("a Real lab never flashes MOCK: nothing shows while /api/info is in flight, then REAL", async () => {
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  getInfo.mockImplementationOnce(async () => { await gate; return { source: "real", realAvailable: true, banner: "B" }; });
+  render(<App />);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(screen.queryByTestId("mode-modal")).toBeNull();
+  release();
+  await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
+});
+
+test("if the lab cannot be reached the page says so and shows no modal (it does not know the mode)", async () => {
+  const { getCatalog } = await import("../lib/api.js");
+  getCatalog.mockRejectedValueOnce(new Error("connection refused"));
+  render(<App />);
+  await screen.findByRole("alert");
+  expect(screen.getByRole("alert")).toHaveTextContent(/Could not reach the lab server: connection refused/);
+  await new Promise((r) => setTimeout(r, 100));
+  expect(screen.queryByTestId("mode-modal")).toBeNull();
+  expect(screen.queryByTestId("banner")).toBeNull();
+});
+
+test("Got it closes the modal and a remount in the same session does not bring it back", async () => {
+  const user = userEvent.setup();
+  const first = render(<App />);
+  await screen.findByTestId("mode-badge");
+  await user.click(screen.getByTestId("mode-modal-ok"));
+  first.unmount();
+  render(<App />);
+  await screen.findByTestId("mode-badge");
+  expect(screen.queryByTestId("mode-modal")).toBeNull();
 });
 
 test("live run: write -> hitl_required with the JSON-RPC rewrite; approve -> replay permits", async () => {
@@ -58,7 +124,7 @@ test("live run: write -> hitl_required with the JSON-RPC rewrite; approve -> rep
   });
   const user = userEvent.setup();
   render(<App />);
-  await screen.findByTestId("banner");
+  await screen.findByTestId("mode-badge");
   await user.click(screen.getByRole("link", { name: "Live run" }));
   await user.click(screen.getByTestId("run-write"));
   await waitFor(() => expect(screen.getByTestId("outcome")).toHaveTextContent("hitl_required"));
@@ -105,7 +171,7 @@ test("live run: Let it expire retires a pending identifier; the replay then deni
   });
   const user = userEvent.setup();
   render(<App />);
-  await screen.findByTestId("banner");
+  await screen.findByTestId("mode-badge");
   await user.click(screen.getByRole("link", { name: "Live run" }));
   await user.click(screen.getByTestId("run-write"));
   await waitFor(() => expect(screen.getByTestId("outcome")).toHaveTextContent("hitl_required"));
@@ -123,7 +189,7 @@ test("live run: Let it expire retires a pending identifier; the replay then deni
 
 test("rule 19: the mode select renders; Real disabled with how-to when unconfigured", async () => {
   render(<App />);
-  await screen.findByTestId("banner");
+  await screen.findByTestId("mode-badge");
   const real = screen.getByTestId("mode-select").querySelector('option[value="real"]');
   expect(real).toBeDisabled();
   expect(real.getAttribute("title")).toMatch(/PINGONE/);
@@ -135,12 +201,15 @@ test("mode switch reloads data and the run", async () => {
   // make Real available from the first load, as a configured server would
   getInfo.mockResolvedValue({ source: "mock", realAvailable: true, banner: "B" });
   render(<App />);
-  await screen.findByTestId("banner");
+  await screen.findByTestId("mode-badge");
   await waitFor(() => expect(screen.getByTestId("mode-select").querySelector('option[value="real"]')).not.toBeDisabled());
   requestModeSwitch.mockResolvedValueOnce({ source: "real", realAvailable: true, banner: "REAL B" });
+  await user.click(screen.getByTestId("mode-modal-ok")); // MOCK was dismissed: REAL must still appear after the switch
+  expect(screen.queryByTestId("mode-modal")).toBeNull();
   await user.selectOptions(screen.getByTestId("mode-select"), "real");
   await waitFor(() => expect(requestModeSwitch).toHaveBeenCalledWith("real"));
-  await waitFor(() => expect(screen.getByTestId("banner")).toHaveTextContent("REAL B"));
+  await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
+  expect(screen.getByTestId("mode-modal")).toHaveTextContent(/stay simulated app-side/);
 });
 
 test("the live announcement is screen-reader only: it carries the shared sr-only class, which app.css defines", async () => {
@@ -152,7 +221,7 @@ test("the live announcement is screen-reader only: it carries the shared sr-only
   });
   const user = userEvent.setup();
   render(<App />);
-  await screen.findByTestId("banner");
+  await screen.findByTestId("mode-badge");
   await user.click(screen.getByRole("link", { name: "Live run" }));
   await user.click(screen.getByTestId("run-write"));
   const live = await screen.findByText(/^Denied with an identifier/);
@@ -167,10 +236,10 @@ test("the lab version from /api/info reaches the TopMenu version button, and sta
   getInfo.mockResolvedValueOnce({ source: "mock", realAvailable: true, banner: "B", version: "9.8.7" });
   const user = userEvent.setup();
   render(<App />);
-  await screen.findByTestId("banner");
+  await screen.findByTestId("mode-badge");
   expect(await screen.findByTestId("version")).toHaveTextContent("9.8.7");
   requestModeSwitch.mockResolvedValueOnce({ source: "real", realAvailable: true, banner: "REAL B", version: "9.8.7" });
   await user.selectOptions(screen.getByTestId("mode-select"), "real");
-  await waitFor(() => expect(screen.getByTestId("banner")).toHaveTextContent("REAL B"));
+  await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
   expect(screen.getByTestId("version")).toHaveTextContent("9.8.7");
 });

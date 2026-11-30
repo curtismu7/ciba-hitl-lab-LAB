@@ -9,7 +9,7 @@ Twenty-four steps from scope to tool, with a human in the loop. One login (full 
 
 ## What is simulated
 
-**Everything here is SIMULATED.** **Mock mode: everything is SIMULATED** — in-process mock IAM, mock Authorize policy, mock CIBA, mock gateway, mock MCP/RS; every token is mock and labelled; the banner on every page says so. **Real mode: the agent identity and the token exchange run against YOUR PingOne tenant** (owner-configured); the policy decision, the CIBA identifier flow and the MCP tool execution stay SIMULATED app-side in both modes, and the banner names them.
+**Everything here is SIMULATED.** **Mock mode: everything is SIMULATED** — in-process mock IAM, mock Authorize policy, mock CIBA, mock gateway, mock MCP/RS; every token is mock and labelled; the page opens on a MOCK modal that says so. **Real mode: the agent identity and the token exchange run against YOUR PingOne tenant** (owner-configured); the policy decision, the CIBA identifier flow and the MCP tool execution stay SIMULATED app-side in both modes, and the REAL modal names them.
 
 ## Run from a clone
 

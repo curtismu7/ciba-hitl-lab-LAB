@@ -1,6 +1,6 @@
 # Talk track
 
-Twenty-four steps, one story: one login, one token exchange, one approval. The token never narrows per tool - the Authorize policy does - and a write only runs after a human says yes. The banner stays on screen, also in presenter mode.
+Twenty-four steps, one story: one login, one token exchange, one approval. The token never narrows per tool - the Authorize policy does - and a write only runs after a human says yes. The page opens on a MOCK or REAL modal that says what is simulated; close it with Got it.
 
 - **1 User initiates login.** Everything after this hangs off one login session. The user logs in once, not once per tool.
 - **2 Authorize request.** This is the only scope consent in the flow: the user consents once, up front, not per tool call. (Open: Does the user see a consent screen for each scope, or is consent implied for this client?)

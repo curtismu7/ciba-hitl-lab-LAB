@@ -26,7 +26,7 @@ vi.mock("../lib/api.js", () => ({
 }));
 import App from "../App.jsx";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 
 const mark = (status, label, extra = {}) => ({ status, label, note: "", updatedAt: "2026-11-15", source: "shipped", ...extra });
 function withShelf(payload) {

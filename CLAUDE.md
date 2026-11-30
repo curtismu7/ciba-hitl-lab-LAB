@@ -7,7 +7,7 @@ Follow the rulebook at `~/Development/STANDALONE-RULES.md`.
 ## Real and Mock (rule 19)
 
 - **Mock** (default when Real is not configured): in-process mock IAM, mock Authorize policy, mock CIBA, mock gateway, mock MCP/RS. Every token is mock and labelled. Fully offline.
-- **Real**: the agent identity (client credentials) and the RFC 8693 token exchange run against YOUR PingOne tenant. Credentials come from the shared `~/Development/.env` (owner-set: `PINGONE_ENVIRONMENT_ID`, Worker app id + secret, `CIBA_LAB_PERSON_TOKEN` from the owner's own sign-in, `CIBA_LAB_AUDIENCE`). Agents never sign a person in. The Worker secret is write-only and never leaves the env; token bodies stay server-side (claims + sha256/8 hash only). The policy decision, the CIBA identifier flow and the MCP tool execution stay SIMULATED in Real mode too — the banner says exactly that.
+- **Real**: the agent identity (client credentials) and the RFC 8693 token exchange run against YOUR PingOne tenant. Credentials come from the shared `~/Development/.env` (owner-set: `PINGONE_ENVIRONMENT_ID`, Worker app id + secret, `CIBA_LAB_PERSON_TOKEN` from the owner's own sign-in, `CIBA_LAB_AUDIENCE`). Agents never sign a person in. The Worker secret is write-only and never leaves the env; token bodies stay server-side (claims + sha256/8 hash only). The policy decision, the CIBA identifier flow and the MCP tool execution stay SIMULATED in Real mode too — the REAL modal (shared `mode-modal`, vendored in `web/src/mode-modal/`, never edited) says exactly that.
 - The header toggle POSTs `/api/mode {source}`; default source is Real if configured else Mock; Real unconfigured answers 409 with the how-to.
 
 ## Non-negotiables
