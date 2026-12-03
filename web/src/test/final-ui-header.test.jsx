@@ -1,4 +1,6 @@
 import React from "react";
+import fs from "node:fs";
+import path from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -38,4 +40,8 @@ test("shared compact tools retain both destinations, every tool and Shelf", asyn
   expect(document.documentElement).toHaveAttribute("data-theme", "dark");
   await user.click(screen.getByTestId("view-font-L"));
   expect(document.documentElement.style.getPropertyValue("--fs")).toBe("18px");
+  // This CSS-consumption regression failed before the root rule was restored.
+  // Production Chromium separately proves computed Medium/Large root and inherited header sizes.
+  const css = fs.readFileSync(path.join(process.cwd(), "src", "app.css"), "utf8");
+  expect(css).toMatch(/html\s*\{\s*font-size:\s*var\(--fs,\s*16px\);/);
 });

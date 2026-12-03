@@ -1,3 +1,5 @@
+html { font-size: var(--fs, 16px); }
+
 /* App layout only. Colours, fonts, controls and the dark theme come from styles/standalone-ui.css (loaded first). Tokens only here:
    no colour literals, no dark-mode media queries, no forced priority, breakpoints 600px and 900px only. */
 :root[data-present="1"] body { font-size: 20px; }
