@@ -6,6 +6,7 @@ import React from "react";
 
 vi.mock("../lib/api.js", () => ({
   getTalkTrack: vi.fn(async () => ({ talkTrack: [] })),
+  getShelf: vi.fn(async () => ({ shelfUrl: "https://shelf.example" })),
   requestModeSwitch: vi.fn(),
   getCatalog: vi.fn(async () => ({
     banner: "B", source: "mock",

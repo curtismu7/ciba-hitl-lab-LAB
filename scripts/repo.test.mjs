@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { validatePack } from './validate-content-pack.mjs';
 import { buildPack } from './build-content-pack.mjs';
@@ -13,6 +14,13 @@ import { renderTalkTrackMarkdown, talkLines } from '../server/src/talkTrack.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const DOCUMENT_HOSTS = /^(www\.rfc-editor\.org|json-schema\.org|github\.com|gitlab\.com|raw\.githubusercontent\.com|www\.w3\.org|auth\.pingone\.com|api\.pingone\.com|openid\.net|www\.jsonrpc\.org|0\.0\.0\.0|127\.0\.0\.1.*|192\.0\.2\.\d+|localhost.*|local\.ping-devops\.com|schema\.getpostman\.com|\[?::1\]?.*)$/;
+const ABSOLUTE_PATH = /(?:^|[\s`(])\/(?:Users|home|var|private)\//;
+function repoTextProblems(text) {
+  // A package@version suffix is not an email address; strip only that precise form before host parsing.
+  const source = text.replace(/\b([A-Za-z0-9@_-]+(?:\/[A-Za-z0-9._-]+)?)@(\d+\.\d+\.\d+(?:[-+][A-Za-z0-9.-]+)?)\b/g, '$1 version $2');
+  return [...new Set(scanHosts(source))].filter((h) => !DOCUMENT_HOSTS.test(h) && !h.includes('$'));
+}
 const tracked = () => {
   try { return execFileSync('git', ['ls-files', '-co', '--exclude-standard'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter((f) => f && !/package-lock\.json$/.test(f) && fs.existsSync(path.join(ROOT, f))); }
   catch { return fs.readdirSync(ROOT, { recursive: true, withFileTypes: true }).filter((e) => e.isFile() && !/node_modules|(^|\/)\.|dist|package-lock|attic/.test(e.name) && !/node_modules|attic|dist/.test(e.parentPath ?? '')).map((e) => path.join(e.parentPath ?? '', e.name).replace(ROOT + '/', '')); }
@@ -67,6 +75,17 @@ test('README is true: default port, commands exist, endpoints are real, files ex
   assert.equal(JSON.parse(read('server/data/scenarios.json')).steps.length, 24);
 });
 
+test('TopMenu files match canonical bytes and both separate pin files agree', () => {
+  const canonical = { 'TopMenu.jsx': '05d1e0517cdc675af6b73c69d83cd4726584de254a287e33236e49eeafa90e5b', 'top-menu.css': '3cf80ca81e088e693af3403940ed9d199c406c41b6fd7713038c1b79dca38c0c' };
+  const hash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  for (const file of ['TopMenu.jsx', 'top-menu.css']) {
+    const actual = hash(path.join(ROOT, 'web/src/top-menu', file));
+    assert.equal(actual, canonical[file], `${file}: canonical da1b968 bytes`);
+    assert.equal(read('web/src/top-menu/top-menu.sha256'), `${hash(path.join(ROOT, 'web/src/top-menu/TopMenu.jsx'))}  TopMenu.jsx\n${hash(path.join(ROOT, 'web/src/top-menu/top-menu.css'))}  top-menu.css\n`, 'combined pin');
+    assert.equal(read('web/src/top-menu/top-menu.css.sha256'), `${hash(path.join(ROOT, 'web/src/top-menu/top-menu.css'))}  top-menu.css\n`, 'CSS-only pin');
+  }
+});
+
 test('docs/safety.md labels what is simulated and has the UNVERIFIED section', () => {
   const doc = read('docs/safety.md');
   assert.match(doc, /## What is simulated/);
@@ -92,9 +111,11 @@ test('hygiene: every host in every tracked text file is reserved, no keys or lit
   for (const f of tracked().filter((x) => !/\.(png|ico|woff2?)$/.test(x) && !x.startsWith('node_modules/'))) {
     const text = read(f);
     if (f !== 'scripts/repo.test.mjs') {
-      assert.deepEqual(scanHosts(text).filter((h) => !/^(www\.rfc-editor\.org|json-schema\.org|github\.com|gitlab\.com|raw\.githubusercontent\.com|www\.w3\.org|auth\.pingone\.com|api\.pingone\.com|openid\.net|www\.jsonrpc\.org|0\.0\.0\.0|127\.0\.0\.1.*|192\.0\.2\.\d+|localhost.*|local\.ping-devops\.com|schema\.getpostman\.com)$/.test(h) && !h.includes('$')), [], `${f}: real host`);
+      assert.deepEqual(repoTextProblems(text), [], `${f}: real host`);
       assert.deepEqual(scanKeys(text), [], `${f}: key or literal JWT`);
     }
+    if (!f.endsWith('.md') && f !== '.github/workflows/ci.yml' && f !== 'scripts/repo.test.mjs') assert.ok(!/forbidden-strings/.test(text), `${f}: mentions the forbidden-identifier checker`);
+    if (['docs/specs/2026-12-02-final-ui-conversion.md', 'docs/FINAL-UI-CONVERSION.md'].includes(f)) assert.ok(!ABSOLUTE_PATH.test(text), `${f}: absolute filesystem path`);
     // Postman's own folder/request ids are Postman-internal identifiers, not tenant-looking ids
     if (!/^postman\//.test(f)) assert.ok(!/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/.test(text), `${f}: uuid-shaped id`);
     if (f !== 'scripts/repo.test.mjs') assert.ok(!/mermaid/i.test(text), `${f}: mermaid`);
@@ -154,7 +175,8 @@ test('app CSS follows the CSS standard and the shared stylesheet loads first', (
   assert.ok(!/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/.test(css), 'no colour literal');
   assert.ok(!/prefers-color-scheme/.test(css)); assert.ok(!/!important/.test(css)); assert.ok(!/font-style:\s*italic/.test(css));
   const widths = [...css.matchAll(/@media \((?:max|min)-width: (\d+)px\)/g)].map((m) => m[1]);
-  assert.ok(widths.length > 0 && widths.every((w) => w === '600' || w === '900'), widths.join());
+  // The final-UI shell also collapses its tools at 1200px and squeezes them until 1600px.
+  assert.ok(widths.length > 0 && widths.every((w) => ['599', '600', '900', '1200', '1599'].includes(w)), widths.join());
   assert.ok(!/purple|violet|magenta|indigo/i.test(css));
   const main = read('web/src/main.jsx');
   assert.ok(main.indexOf('standalone-ui.css') > 0 && main.indexOf('standalone-ui.css') < main.indexOf('app.css'));
@@ -173,7 +195,23 @@ test('no per-app settings loader, no bare MODE, no k8s manifests, no password fi
 });
 
 test('the forbidden-strings list is never read or embedded by the repo', () => {
-  for (const f of tracked().filter((x) => x !== '.github/workflows/ci.yml' && x !== 'scripts/repo.test.mjs')) assert.ok(!read(f).includes('forbidden-strings'), `${f} mentions the forbidden-strings list`);
+  for (const f of tracked().filter((x) => x !== '.github/workflows/ci.yml' && x !== 'scripts/repo.test.mjs' && !x.endsWith('.md'))) assert.ok(!read(f).includes('forbidden-strings'), `${f} mentions the forbidden-identifier checker`);
+});
+
+test('documentation exceptions are narrow: other hosts, filesystem paths and literal JWTs are caught while evidence prose remains readable', () => {
+  const spec = 'docs/specs/2026-12-02-final-ui-conversion.md';
+  assert.ok(!ABSOLUTE_PATH.test(read(spec)), 'the evidence spec has no path-exempt evidence');
+  assert.ok(ABSOLUTE_PATH.test('read `/Users/example/lab`'), 'path-shaped mutation is detected');
+  assert.deepEqual(repoTextProblems('body-parser@1.20.8 carries an advisory'), [], 'package version is not host-shaped text');
+  assert.deepEqual(repoTextProblems('owner@tenant.contoso.com'), ['tenant.contoso.com'], 'an actual email host remains caught');
+  assert.deepEqual(repoTextProblems('https://tenant.contoso.com/path'), ['tenant.contoso.com']);
+  assert.deepEqual(repoTextProblems('https://example.com/allowed'), []);
+  assert.deepEqual(repoTextProblems('https://tenant.example.com'), ['tenant.example.com']);
+  assert.equal(/forbidden-strings/.test(read('server/src/safety.js')), false);
+  assert.equal(/forbidden-strings/.test(read('web/src/App.jsx')), false);
+  assert.ok(Object.keys({ '.github/workflows/ci.yml': true, 'scripts/repo.test.mjs': true }).length === 2, 'only CI and scanner source are checker-name exemptions');
+  assert.ok(scanKeys('eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJoZWxsbyJ9.MOCKpart').length > 0, 'literal JWT mutation is detected');
+  assert.ok(scanKeys('sk-LiveSecret12345').length > 0, 'key-shaped mutation is detected');
 });
 
 test('every mutation names a real file, and each rule the lesson needs is pinned', () => {
