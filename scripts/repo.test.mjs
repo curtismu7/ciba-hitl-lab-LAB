@@ -76,11 +76,11 @@ test('README is true: default port, commands exist, endpoints are real, files ex
 });
 
 test('TopMenu files match canonical bytes and both separate pin files agree', () => {
-  const canonical = '/Users/cmuir/Development/AI-DEMO-Standalone/shared/top-menu';
+  const canonical = { 'TopMenu.jsx': '05d1e0517cdc675af6b73c69d83cd4726584de254a287e33236e49eeafa90e5b', 'top-menu.css': '3cf80ca81e088e693af3403940ed9d199c406c41b6fd7713038c1b79dca38c0c' };
   const hash = (file) => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
   for (const file of ['TopMenu.jsx', 'top-menu.css']) {
     const actual = hash(path.join(ROOT, 'web/src/top-menu', file));
-    assert.equal(actual, hash(path.join(canonical, file)), `${file}: canonical bytes`);
+    assert.equal(actual, canonical[file], `${file}: canonical da1b968 bytes`);
     assert.equal(read('web/src/top-menu/top-menu.sha256'), `${hash(path.join(ROOT, 'web/src/top-menu/TopMenu.jsx'))}  TopMenu.jsx\n${hash(path.join(ROOT, 'web/src/top-menu/top-menu.css'))}  top-menu.css\n`, 'combined pin');
     assert.equal(read('web/src/top-menu/top-menu.css.sha256'), `${hash(path.join(ROOT, 'web/src/top-menu/top-menu.css'))}  top-menu.css\n`, 'CSS-only pin');
   }
