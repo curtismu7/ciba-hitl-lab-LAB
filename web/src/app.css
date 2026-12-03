@@ -18,20 +18,41 @@ code { font-size: 13px; overflow-wrap: anywhere; }
 .skip { position: absolute; left: 8px; top: -64px; z-index: 10; padding: 8px 14px; background: var(--surface); color: var(--text); border: 2px solid var(--accent); border-radius: 8px; }
 .skip:focus { top: 8px; }
 
-/* Shell bar (STANDALONE-UI-PATTERNS.md section 1): Core Dark in both themes, Ping Red gradient rule, full-bleed (the -16px
-   cancels the body gutter); wraps at 600px. position: relative anchors the TopMenu sign-in slot. */
-.shell-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; padding: 10px 20px; margin: 0 -16px; position: relative;
+/* The app owns brand, destinations and compact-only Postman/Mode tools; pinned TopMenu owns the rest. */
+.shell-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.65rem 1.25rem; margin: 0 -16px; position: relative;
   background: var(--box-dark); color: var(--on-box); border-bottom: 3px solid transparent; border-image: var(--accent-gradient) 1; }
-.shell-bar h1 { margin: 0; color: var(--on-box); font-size: 19px; }
-.shell-brand { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.02em; }
-.shell-logo { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 4px; background: var(--accent-gradient); color: var(--on-accent); font: 800 11px var(--font-mono); }
-.shell-badge { padding: 2px 8px; border-radius: 999px; border: 1px solid transparent; background: var(--accent-gradient); color: var(--on-accent); font: 700 11px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
-.shell-badge--real { background: var(--surface-2); color: var(--status-warn); border-color: var(--status-warn); }
-.shell-nav { display: flex; flex-wrap: wrap; gap: 4px; flex: 1 1 12rem; }
-.shell-nav a { padding: 5px 12px; border-radius: 999px; border: 1px solid transparent; color: var(--on-box); text-decoration: none; font-size: 14px; font-weight: 500; }
-.shell-nav a:hover { border-color: var(--on-box); }
-.shell-nav a[aria-current="page"] { background: var(--accent-gradient); color: var(--on-accent); font-weight: 600; }
-.shell-bar .top-menu { margin-left: auto; }
+.shell-bar h1 { margin: 0; color: var(--on-box); font-size: var(--fs-lg); line-height: var(--lh-tight); }
+.shell-brand { display: inline-flex; align-items: center; gap: var(--s-3); font-weight: 700; letter-spacing: 0.02em; min-width: 0; }
+.shell-brand__text { display: grid; min-width: 0; }
+.shell-logo { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border-radius: 6px; background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); }
+.shell-bar .shell-right { margin-left: auto; }
+.shell-bar__nav { display: flex; flex: none; gap: 0.25rem; }
+.shell-bar__nav a { padding: 0.45rem 0.65rem; border-radius: var(--r-sm); color: var(--on-box); text-decoration: none; font-size: var(--fs-sm); font-weight: var(--w-semi); white-space: nowrap; }
+.shell-bar__nav a[aria-current="page"] { background: var(--surface-2); color: var(--text); box-shadow: inset 0 -3px 0 var(--accent-line); font-weight: var(--w-bold); }
+.shell-bar .sheet > .shell-bar__nav > a { color: var(--text); }
+.shell-bar .top-menu > .sheet { z-index: 70; }
+.shell-bar .top-menu > .top-menu__row > .app-postman,
+.shell-bar .top-menu > .top-menu__row > .app-mode-sheet { display: none; }
+.shell-bar .top-menu .top-menu__extra { flex: none; }
+.shell-bar .seg button[aria-pressed="true"] { background-color: var(--box-blue); border-color: var(--on-box-line); color: var(--on-box); box-shadow: inset 0 -3px 0 0 var(--on-box-line); }
+.shell-bar .seg button[aria-disabled="true"] { border-color: var(--border); color: var(--on-box); opacity: 1; }
+@container shell (max-width: 1199px) {
+  .shell-bar .top-menu > .top-menu__row > .shell-bar__nav,
+  .shell-bar .top-menu > .top-menu__row > .hide-sm,
+  .shell-bar .top-menu .top-menu__extra { display: none; }
+  .shell-bar .top-menu > .sheet .app-postman { display: inline-flex; width: 100%; min-height: 44px; justify-content: flex-start; }
+  .shell-bar .top-menu > .sheet .app-mode-sheet { display: flex; }
+  .shell-bar .shell-brand { flex: 1 1 0; min-width: 0; }
+  .shell-bar h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .shell-bar .tbtn.shell__menu { display: inline-flex; }
+}
+@media (min-width: 1200px) { .shell-bar .tbtn.shell__menu { display: none; } }
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .shell-bar .top-menu > .top-menu__row { flex-wrap: nowrap; gap: 0.3rem; }
+  .shell-bar .top-menu > .top-menu__row > .tbtn--squeeze { padding-inline: 9px; }
+  .shell-bar .top-menu > .top-menu__row > .tbtn--squeeze .tbtn__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
+@media (max-width: 599px) { .shell-bar .sheet > .shell-bar__nav { display: grid; width: 100%; } }
 .seg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chip { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 12px; font-weight: 600; }
 .inline { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text); }
@@ -110,8 +131,7 @@ button[aria-disabled="true"] { opacity: 0.75; cursor: not-allowed; }
 button.primary[aria-disabled="true"] { opacity: 0.88; }
 @media (max-width: 900px) { .flow { height: 420px; } }
 @media (max-width: 600px) {
-  .shell-bar { gap: 10px; padding: 10px 16px; }
-  .shell-nav { order: 3; flex-basis: 100%; }
+  .shell-bar { gap: 0.5rem; padding: 0.5rem 1rem; }
   .card, .story { padding: 10px 12px; }
   .story__step { flex-wrap: wrap; }
   .story__tag { margin-left: 32px; }

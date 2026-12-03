@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
-import ShelfLink from "./components/ShelfLink.jsx";
+import { getShelf } from "./lib/api.js";
 import VerifyMark from "./components/VerifyMark.jsx";
+import { applyFontSize } from "./top-menu/TopMenu.jsx";
 // Opened from Customer Agent LAB (UC-LEARN14 routes here): strip + header Back only; no scenario or vertical is preselected.
 import ReturnLink from "./return-link/ReturnLink.jsx";
 import { getCatalog, getInfo, getTalkTrack, requestModeSwitch, resetServer, runWrite, approveCiba, denyCiba, expireCiba } from "./lib/api.js";
@@ -30,6 +31,8 @@ export default function App() {
   const [loadError, setLoadError] = useState(null);
   const [tab, setTab] = useState(tabFromHash);
   const [theme, setTheme] = useState(() => (["light", "dark"].includes(read("ciba.theme", "")) ? read("ciba.theme", "") : "auto"));
+  const [fontSize, setFontSize] = useState(() => (["S", "M", "L"].includes(read("ciba.font", "")) ? read("ciba.font", "M") : "M"));
+  const [shelfUrl, setShelfUrl] = useState(null);
   const [present, setPresent] = useState(() => read("ciba.present", "0") === "1");
   const [talkOpen, setTalkOpen] = useState(false);
   const [talk, setTalk] = useState([]);
@@ -46,10 +49,12 @@ export default function App() {
   useEffect(() => { loadAll().catch((e) => setLoadError(e.message)); }, [loadAll]);
   useEffect(() => { const on = () => setTab(tabFromHash()); window.addEventListener("hashchange", on); return () => window.removeEventListener("hashchange", on); }, []);
   useEffect(() => { if (theme === "auto") { try { localStorage.removeItem("ciba.theme"); } catch { /* not remembered */ } delete document.documentElement.dataset.theme; } else { write("ciba.theme", theme); document.documentElement.dataset.theme = theme; } }, [theme]);
+  useEffect(() => { applyFontSize(fontSize); write("ciba.font", fontSize); }, [fontSize]);
+  useEffect(() => { getShelf().then((s) => setShelfUrl(s?.shelfUrl || null)).catch(() => setShelfUrl(null)); }, []);
   useEffect(() => { if (present) document.documentElement.dataset.present = "1"; else delete document.documentElement.dataset.present; }, [present]);
   useEffect(() => {
     const on = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
+      if (document.querySelector('[role="dialog"][aria-modal="true"], .rn-backdrop, .fd-backdrop') || e.ctrlKey || e.metaKey || e.altKey || typing(e.target)) return;
       if (e.key === "p" || e.key === "P") setPresent((v) => { write("ciba.present", v ? "0" : "1"); return !v; });
       else if (e.key === "Escape") setPresent((v) => { if (v) write("ciba.present", "0"); return false; });
     };
@@ -83,7 +88,14 @@ export default function App() {
     } catch (e) { setAnnounce(e.message); }
   }, []);
 
+  const extra = <span className="shell-extras"><VerifyMark id="ciba-hitl-lab" /><ReturnLink app="ciba-hitl-lab" variant="header" /><span hidden data-testid="mode-badge">{info?.source === "real" ? "Real" : "Mock"}</span></span>;
   const modal = <ModeModal mode={info ? (info.source === "real" ? "real" : "mock") : null} lines={MODE_LINES} storageKey="chl-mode" />;
+  const closeMenuOnTab = (event) => {
+    if (event.target.closest(".sheet .sheet__nav a")) document.querySelector('[data-testid="menu-button"]')?.click();
+  };
+  const navigation = <nav className="shell-bar__nav sheet__nav" aria-label="Tabs">
+    {TABS.map(([id, label]) => <a key={id} href={`#/${id}`} aria-current={tab === id ? "page" : undefined}>{label}</a>)}
+  </nav>;
 
   if (loadError || !catalog) {
     return (
@@ -100,30 +112,30 @@ export default function App() {
   return (
     <>
       <a className="skip" href="#main">Skip to content</a>
-      <header className="shell-bar">
+      <header className="shell-bar" onClick={closeMenuOnTab}>
         <span className="shell-brand">
           <span className="shell-logo" aria-hidden="true">LAB</span>
-          <h1>CIBA HITL Lab</h1>
-          {info?.source === "real"
-            ? <span className="shell-badge shell-badge--real" data-testid="mode-badge">Real<span className="sr-only">: agent identity and token exchange run against your configured PingOne tenant</span></span>
-            : <span className="shell-badge" data-testid="mode-badge">Mock<span className="sr-only">: in-process mocks, no tenant contacted</span></span>}
+          <span className="shell-brand__text"><h1>CIBA HITL Lab</h1></span>
         </span>
-        <nav className="shell-nav" aria-label="Tabs">
-          {TABS.map(([id, label]) => <a key={id} href={`#/${id}`} aria-current={tab === id ? "page" : undefined}>{label}</a>)}
-        </nav>
         <TopMenu
           postman={{ repo: "curtismu7/ciba-hitl-lab-LAB", slug: "ciba-hitl-lab" }}
           mode={{ value: info?.source === "real" ? "real" : "mock", onChange: onMode, realAvailable: info ? info.realAvailable : null, realHint: info?.realReason || undefined }}
           theme={{ value: theme, onChange: setTheme }}
+          fontSize={{ value: fontSize, onChange: setFontSize }}
+          shelfUrl={shelfUrl || undefined}
           present={{ active: present, onToggle: () => setPresent((v) => { write("ciba.present", v ? "0" : "1"); return !v; }) }}
           talkTrack={{ active: talkOpen, onToggle: () => setTalkOpen((v) => !v) }}
           help={{ href: "https://github.com/curtismu7/ciba-hitl-lab#readme" }}
-          version={info?.version || null}
+          version={info?.version ? `v${info.version}` : null}
           onReset={onReset}
+          extra={extra}
         >
-          <ShelfLink />
-          <VerifyMark id="ciba-hitl-lab" />
-          <ReturnLink app="ciba-hitl-lab" variant="header" />
+          {navigation}
+          <span className="seg app-mode-sheet" role="group" aria-label="Mode">
+            <button type="button" aria-pressed={info?.source !== "real"} onClick={() => onMode("mock")}>Mock</button>
+            <button type="button" aria-pressed={info?.source === "real"} aria-disabled={info?.realAvailable === false} title={info?.realAvailable === false ? info?.realReason : undefined} onClick={() => info?.realAvailable && onMode("real")}>Real</button>
+          </span>
+          <button type="button" className="tbtn app-postman hide-sm" onClick={() => document.querySelector('[data-testid="postman-download"]')?.click()}>Postman</button>
         </TopMenu>
       </header>
       <main className="page" id="main" tabIndex={-1}>

@@ -10,6 +10,7 @@ import { setJsonView } from "../components/JsonPane.jsx";
 
 vi.mock("../lib/api.js", () => ({
   getTalkTrack: vi.fn(async () => ({ talkTrack: [] })),
+  getShelf: vi.fn(async () => ({ shelfUrl: "https://shelf.example" })),
   requestModeSwitch: vi.fn(async (source) => ({ source, realAvailable: false, realReason: "Set PINGONE_* in ~/Development/.env", banner: "B" })),
   getCatalog: vi.fn(async () => ({
     banner: "B", source: "mock",
@@ -187,13 +188,13 @@ test("live run: Let it expire retires a pending identifier; the replay then deni
   await waitFor(() => expect(screen.getByTestId("outcome")).toHaveTextContent("hitl_required"));
 });
 
-test("rule 19: the mode select renders; Real disabled with how-to when unconfigured", async () => {
+test("rule 19: the mode control renders; Real is unavailable with how-to when unconfigured", async () => {
   render(<App />);
   await screen.findByTestId("mode-badge");
-  const real = screen.getByTestId("mode-select").querySelector('option[value="real"]');
-  expect(real).toBeDisabled();
+  const real = screen.getByTestId("mode-real");
+  expect(real).toHaveAttribute("aria-disabled", "true");
   expect(real.getAttribute("title")).toMatch(/PINGONE/);
-  expect(screen.getByTestId("mode-select")).toHaveValue("mock");
+  expect(screen.getByTestId("mode-mock")).toHaveAttribute("aria-pressed", "true");
 });
 
 test("mode switch reloads data and the run", async () => {
@@ -202,11 +203,11 @@ test("mode switch reloads data and the run", async () => {
   getInfo.mockResolvedValue({ source: "mock", realAvailable: true, banner: "B" });
   render(<App />);
   await screen.findByTestId("mode-badge");
-  await waitFor(() => expect(screen.getByTestId("mode-select").querySelector('option[value="real"]')).not.toBeDisabled());
+  await waitFor(() => expect(screen.getByTestId("mode-real")).toHaveAttribute("aria-disabled", "false"));
   requestModeSwitch.mockResolvedValueOnce({ source: "real", realAvailable: true, banner: "REAL B" });
   await user.click(screen.getByTestId("mode-modal-ok")); // MOCK was dismissed: REAL must still appear after the switch
   expect(screen.queryByTestId("mode-modal")).toBeNull();
-  await user.selectOptions(screen.getByTestId("mode-select"), "real");
+  await user.click(screen.getByTestId("mode-real"));
   await waitFor(() => expect(requestModeSwitch).toHaveBeenCalledWith("real"));
   await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
   expect(screen.getByTestId("mode-modal")).toHaveTextContent(/stay simulated app-side/);
@@ -239,7 +240,7 @@ test("the lab version from /api/info reaches the TopMenu version button, and sta
   await screen.findByTestId("mode-badge");
   expect(await screen.findByTestId("version")).toHaveTextContent("9.8.7");
   requestModeSwitch.mockResolvedValueOnce({ source: "real", realAvailable: true, banner: "REAL B", version: "9.8.7" });
-  await user.selectOptions(screen.getByTestId("mode-select"), "real");
+  await user.click(screen.getByTestId("mode-real"));
   await waitFor(() => expect(screen.getByTestId("mode-modal")).toHaveAttribute("data-mode", "real"));
   expect(screen.getByTestId("version")).toHaveTextContent("9.8.7");
 });

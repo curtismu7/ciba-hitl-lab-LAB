@@ -12,6 +12,7 @@ export async function postJson(path, body = {}) {
 }
 export const getCatalog = () => getJson("/api/catalog");
 export const getInfo = () => getJson("/api/info");
+export const getShelf = () => getJson("/api/shelf");
 // Rule 19: switch the runtime mode. Real unconfigured -> 409 with the server's how-to message.
 export const requestModeSwitch = (source) => postJson("/api/mode", { source });
 export const resetServer = () => postJson("/api/reset");
